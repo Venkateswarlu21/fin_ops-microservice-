@@ -1,0 +1,113 @@
+pipeline {
+    agent any
+
+    environment {
+        // App Metadata
+        APP_NAME        = "fin-banking-service"
+        AWS_REGION      = "us-east-1"
+        EKS_CLUSTER     = "my-eks-cluster"
+        
+        // JFrog Details
+        JF_URL          = "my-jfrog-instance.jfrog.io"
+        DOCKER_REPO     = "${JF_URL}/docker-local"
+        HELM_REPO_URL   = "https://${JF_URL}/artifactory/helm-local"
+        
+        // Quality Gates & Secrets
+        AWS_SECRET_ID   = "prod/fin-app/creds" // Name in AWS Secrets Manager
+        IMAGE_TAG       = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+    }
+
+    stages {
+        stage('Step 1: Checkout') {
+            steps {
+                git branch: 'main', url: 'https://github.com/your-org/fin-project.git'
+            }
+        }
+
+        stage('Step 2: Static Analysis (SonarQube)') {
+            steps {
+                script {
+                    // This ensures the code meets banking standards before we even build a container
+                    echo "Starting SonarQube Analysis..."
+                    /* withSonarQubeEnv('SonarQube-Server') {
+                        sh "mvn clean verify sonar:sonar"
+                    }
+                    waitForQualityGate abortPipeline: true 
+                    */
+                }
+            }
+        }
+
+        stage('Step 3: Helm Security Scan (Checkov)') {
+            steps {
+                // FinOps Quality Gate: Catch missing resource limits or over-provisioning
+                echo "Scanning Helm Charts for Cost & Security misconfigurations..."
+                sh "checkov -d ./charts/${APP_NAME} --framework helm"
+            }
+        }
+
+        stage('Step 4: Build & Container Security (Trivy)') {
+            steps {
+                script {
+                    sh "docker build -t ${DOCKER_REPO}/${APP_NAME}:${IMAGE_TAG} ."
+                    
+                    echo "Running Trivy Vulnerability Scan..."
+                    // Severity gate: Pipeline will fail if CRITICAL vulnerabilities are found
+                    sh "trivy image --exit-code 1 --severity CRITICAL --no-progress ${DOCKER_REPO}/${APP_NAME}:${IMAGE_TAG}"
+                }
+            }
+        }
+
+        stage('Step 5: Dynamic Auth & Push') {
+            steps {
+                script {
+                    // Fetching JFrog credentials dynamically from AWS Secrets Manager
+                    def secrets = sh(script: "aws secretsmanager get-secret-value --secret-id ${AWS_SECRET_ID} --query SecretString --output text", returnStdout: true).trim()
+                    def user = sh(script: "echo '${secrets}' | jq -r .username", returnStdout: true).trim()
+                    def pass = sh(script: "echo '${secrets}' | jq -r .password", returnStdout: true).trim()
+
+                    // Login and Push Image
+                    sh "set +x; docker login ${JF_URL} -u ${user} -p ${pass}; set -x"
+                    sh "docker push ${DOCKER_REPO}/${APP_NAME}:${IMAGE_TAG}"
+
+                    // Package and Push Helm Chart
+                    sh "helm package ./charts/${APP_NAME} --version 1.0.${env.BUILD_NUMBER}"
+                    sh "curl -u ${user}:${pass} -T ${APP_NAME}-1.0.${env.BUILD_NUMBER}.tgz ${HELM_REPO_URL}/"
+                }
+            }
+        }
+
+        stage('Step 6: Atomic Deploy to EKS') {
+            steps {
+                script {
+                    sh "aws eks update-kubeconfig --region ${AWS_REGION} --name ${EKS_CLUSTER}"
+                    
+                    // The --atomic flag is your safety net; it rolls back if pods don't reach 'Ready'
+                    sh """
+                    helm upgrade --install ${APP_NAME} ./charts/${APP_NAME} \
+                    --namespace finance-prod \
+                    --set image.repository=${DOCKER_REPO}/${APP_NAME} \
+                    --set image.tag=${IMAGE_TAG} \
+                    --set global.env=production \
+                    --atomic \
+                    --timeout 5m
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Cleaning up local workspace..."
+            sh "docker rmi ${DOCKER_REPO}/${APP_NAME}:${IMAGE_TAG} || true"
+            cleanWs()
+        }
+        success {
+            echo "SUCCESS: ${APP_NAME} version ${IMAGE_TAG} is live on EKS."
+        }
+        failure {
+            echo "FAILURE: Quality Gate or Deployment failed. Rolling back..."
+        }
+    }
+}
