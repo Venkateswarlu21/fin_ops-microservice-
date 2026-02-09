@@ -1,0 +1,80 @@
+======================================================================
+🚀 ULTIMATE DEVOPS & INFRASTRUCTURE MASTER PORT LIST
+======================================================================
+
+🌐 WEB & REVERSE PROXY
+----------------------------------------------------------------------
+80            : HTTP (Nginx, Apache, IIS)
+443           : HTTPS (Nginx, Apache, IIS)
+81            : Nginx Proxy Manager (UI)
+8008 / 8080   : Apache Tomcat / Alternative HTTP
+8443          : HTTPS Alternative (Management Consoles)
+
+📦 ARTIFACTS, CI/CD & GIT
+----------------------------------------------------------------------
+8080          : Jenkins UI / Spring Boot default
+50000         : Jenkins Agent (JNLP)
+8081          : JFrog Artifactory / Sonatype Nexus UI
+8082          : JFrog Router / Access
+18081         : Nexus Docker Registry Connector
+5000          : Docker Private Registry
+22            : SSH (Git, Bitbucket, GitLab)
+9418          : Git Native Protocol
+8060          : GitLab Omnibus Web UI
+7990          : Bitbucket Server HTTP
+
+☸️ KUBERNETES & CLOUD INFRASTRUCTURE
+----------------------------------------------------------------------
+6443          : Kubernetes API Server
+10250         : Kubelet API (Control Plane to Node)
+10256         : kube-proxy health check
+2379 / 2380   : etcd Client / Peer communication
+9443          : Admission Webhooks (ALB/Nginx Ingress)
+30000-32767   : Kubernetes NodePort Range
+2049          : NFS / AWS EFS (File Storage)
+123           : NTP (Time Sync)
+
+🗄️ DATABASES & CACHING
+----------------------------------------------------------------------
+5432          : PostgreSQL
+3306          : MySQL / MariaDB / Aurora
+1433          : MSSQL (Microsoft SQL Server)
+1521          : Oracle Database
+6379          : Redis (Caching/Messaging)
+11211         : Memcached
+27017         : MongoDB
+9042          : Cassandra (CQL)
+
+🛡️ SECURITY & CODE QUALITY
+----------------------------------------------------------------------
+9000          : SonarQube UI
+9001          : SonarQube Search (Elasticsearch)
+8200          : HashiCorp Vault API
+8201          : HashiCorp Vault Cluster (Gossip)
+10000         : Keycloak (IAM) / Webmin
+389 / 636     : LDAP / LDAPS
+
+📊 MONITORING & LOGGING (OBSERVABILITY)
+----------------------------------------------------------------------
+3000          : Grafana UI
+9090          : Prometheus Server
+9100          : Node Exporter (Hardware Metrics)
+9200 / 9300   : Elasticsearch HTTP / Transport
+5601          : Kibana UI
+3100          : Grafana Loki (Log Aggregation)
+15021         : Istio Sidecar Health
+8125          : StatsD (Metrics Collection)
+
+📨 MESSAGING & BIG DATA
+----------------------------------------------------------------------
+9092          : Kafka (Plaintext)
+9093          : Kafka (SSL)
+2181          : Zookeeper (Coordination)
+5672 / 15672  : RabbitMQ (AMQP / Management UI)
+61616         : ActiveMQ
+7077          : Apache Spark (Master)
+
+💻 VIRTUALIZATION & MANAGEMENT
+----------------------------------------------------------------------
+5900          : VNC Remote Desktop
+338
